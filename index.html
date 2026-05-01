@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食物單字大挑戰 - 學習與測驗</title>
+    <style>
+        :root {
+            --zakka-blue: #a8dadc;
+            --zakka-cream: #fdfaf6;
+            --zakka-brown: #8d7d77;
+            --zakka-accent: #e63946;
+            --zakka-green: #82a18c;
+        }
+
+        body {
+            background-color: var(--zakka-cream);
+            color: var(--zakka-brown);
+            font-family: "Microsoft JhengHei", sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .notebook {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            padding: 40px;
+            border-radius: 5px;
+            box-shadow: 5px 5px 0px #d8d0c5;
+            border: 1px solid #d8d0c5;
+            position: relative;
+        }
+
+        /* 筆記本裝飾線 */
+        .notebook::before {
+            content: "";
+            position: absolute;
+            left: 20px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #f2e9e1;
+        }
+
+        h2 { color: var(--zakka-green); text-align: center; border-bottom: 2px dashed var(--zakka-blue); padding-bottom: 10px; }
+        
+        .section { display: none; }
+        .active { display: block; }
+
+        .batch-select { margin: 20px 0; text-align: center; }
+        select { padding: 10px; border-radius: 5px; border: 1px solid var(--zakka-blue); color: var(--zakka-brown); }
+
+        /* 預覽清單樣式 */
+        .preview-list { list-style: none; padding: 0; margin: 20px 0; }
+        .preview-list li { padding: 8px; border-bottom: 1px dotted #eee; display: flex; justify-content: space-between; }
+        .preview-list b { color: var(--zakka-green); }
+
+        .word-display { font-size: 42px; margin: 30px 0; color: var(--zakka-accent); text-align: center; font-weight: bold; }
+        input[type="text"] { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid var(--zakka-blue); border-radius: 5px; font-size: 18px; margin-bottom: 20px; text-align: center; }
+
+        button { background: var(--zakka-blue); border: none; padding: 10px 20px; border-radius: 3px; color: white; cursor: pointer; font-size: 16px; width: 100%; margin-top: 10px; transition: 0.3s; }
+        button:hover { background: var(--zakka-green); }
+        .btn-secondary { background: var(--zakka-brown); margin-top: 20px; }
+
+        .score-history { margin-top: 30px; font-size: 13px; color: #999; border-top: 1px solid #eee; padding-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="notebook">
+    <!-- 1. 選擇梯次選單 -->
+    <div id="menu" class="section active">
+        <h2>食物主題單字卡</h2>
+        <div class="batch-select">
+            <label>選擇練習進度：</label><br><br>
+            <select id="batchPicker">
+                <option value="M1">Movers Batch 1: 正餐與餐具</option>
+                <option value="M2">Movers Batch 2: 飲品與感覺</option>
+                <option value="F3">Flyers Batch 3: 食材與調味</option>
+                <option value="F4">Flyers Batch 4: 點心與工具</option>
+            </select>
+        </div>
+        <button onclick="startPreview()">開始預覽學習</button>
+        <div class="score-history" id="historyList"></div>
+    </div>
+
+    <!-- 2. 預覽模式 -->
+    <div id="preview" class="section">
+        <h2>💡 學習時間</h2>
+        <p>請先讀過這些單字，準備好再開始測驗：</p>
+        <ul id="previewContent" class="preview-list"></ul>
+        <button onclick="startQuiz()">我記好了，開始測驗！</button>
+        <button class="btn-secondary" onclick="goBack()">回選單</button>
+    </div>
+
+    <!-- 3. 測驗模式 -->
+    <div id="quiz" class="section">
+        <h2 id="quizTitle">測驗中...</h2>
+        <div id="progress" style="text-align:center; font-size:12px;">第 1 題</div>
+        <div class="word-display" id="zhDisplay">單字</div>
+        <input type="text" id="ansInput" placeholder="輸入英文拼寫..." autocomplete="off">
+        <button onclick="checkAnswer()">下一題</button>
+    </div>
+
+    <!-- 4. 結果模式 -->
+    <div id="result" class="section">
+        <h2>測驗成果</h2>
+        <div class="word-display" id="finalScore">100</div>
+        <p id="feedback" style="text-align:center;"></p>
+        <button onclick="goBack()">挑戰其他梯次</button>
+    </div>
+</div>
+
+<script>
+    // 單字資料庫
+    const foodData = {
+        'M1': [
+            {en:'cheese', zh:'起司'}, {en:'noodles', zh:'麵'}, {en:'pancake', zh:'鬆餅'}, 
+            {en:'pasta', zh:'義大利麵'}, {en:'salad', zh:'沙拉'}, {en:'sandwich', zh:'三明治'}, 
+            {en:'sauce', zh:'醬料'}, {en:'soup', zh:'湯'}, {en:'vegetable', zh:'蔬菜'}, 
+            {en:'bowl', zh:'碗'}, {en:'plate', zh:'盤子'}
+        ],
+        'M2': [
+            {en:'coffee', zh:'咖啡'}, {en:'milkshake', zh:'奶昔'}, {en:'tea', zh:'茶'}, 
+            {en:'juice', zh:'果汁'}, {en:'bottle', zh:'瓶子'}, {en:'cup', zh:'杯子'}, 
+            {en:'glass', zh:'玻璃杯'}, {en:'hungry', zh:'飢餓的'}, {en:'thirsty', zh:'口渴的'}, 
+            {en:'picnic', zh:'野餐'}
+        ],
+        'F3': [
+            {en:'butter', zh:'奶油'}, {en:'cereal', zh:'穀物/麥片'}, {en:'flour', zh:'麵粉'}, 
+            {en:'honey', zh:'蜂蜜'}, {en:'jam', zh:'果醬'}, {en:'olives', zh:'橄欖'}, 
+            {en:'pepper', zh:'胡椒'}, {en:'salt', zh:'鹽'}, {en:'sugar', zh:'糖'}, 
+            {en:'yoghurt', zh:'優格'}
+        ],
+        'F4': [
+            {en:'biscuit', zh:'餅乾(UK)'}, {en:'cookie', zh:'餅乾(US)'}, {en:'snack', zh:'點心'}, 
+            {en:'pizza', zh:'披薩'}, {en:'strawberry', zh:'草莓'}, {en:'chopsticks', zh:'筷子'}, 
+            {en:'fork', zh:'叉子'}, {en:'knife', zh:'刀子'}, {en:'spoon', zh:'湯匙'}, 
+            {en:'meal', zh:'餐點'}, {en:'smell', zh:'聞起來/味道'}, {en:'taste', zh:'嚐起來/味道'}
+        ]
+    };
+
+    let currentBatch = [];
+    let currentIndex = 0;
+    let score = 0;
+
+    window.onload = updateHistory;
+
+    function startPreview() {
+        const batchKey = document.getElementById('batchPicker').value;
+        currentBatch = foodData[batchKey];
+        const list = document.getElementById('previewContent');
+        list.innerHTML = currentBatch.map(w => `<li><b>${w.en}</b> <span>${w.zh}</span></li>`).join('');
+        showSection('preview');
+    }
+
+    function startQuiz() {
+        currentIndex = 0;
+        score = 0;
+        currentBatch = currentBatch.sort(() => 0.5 - Math.random()); // 測驗時隨機打亂順序
+        showSection('quiz');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        document.getElementById('progress').innerText = `第 ${currentIndex + 1} / ${currentBatch.length} 題`;
+        document.getElementById('zhDisplay').innerText = currentBatch[currentIndex].zh;
+        document.getElementById('ansInput').value = '';
+        document.getElementById('ansInput').focus();
+    }
+
+    function checkAnswer() {
+        const input = document.getElementById('ansInput').value.trim().toLowerCase();
+        if (input === currentBatch[currentIndex].en.toLowerCase()) {
+            score++;
+        }
+        currentIndex++;
+        if (currentIndex < currentBatch.length) {
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        const percent = Math.round((score / currentBatch.length) * 100);
+        document.getElementById('finalScore').innerText = `${percent} 分`;
+        document.getElementById('feedback').innerText = percent === 100 ? "完美！太厲害了！" : "很棒的嘗試，繼續加油喔！";
+        
+        // 儲存紀錄
+        const records = JSON.parse(localStorage.getItem('foodResults') || '[]');
+        records.unshift({ batch: document.getElementById('batchPicker').value, score: percent, date: new Date().toLocaleDateString() });
+        localStorage.setItem('foodResults', JSON.stringify(records.slice(0, 5)));
+        
+        showSection('result');
+        updateHistory();
+    }
+
+    function updateHistory() {
+        const records = JSON.parse(localStorage.getItem('foodResults') || '[]');
+        document.getElementById('historyList').innerHTML = "最近紀錄：<br>" + 
+            records.map(r => `${r.date} - ${r.batch}: ${r.score}分`).join('<br>');
+    }
+
+    function showSection(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function goBack() { showSection('menu'); }
+    function goBack() { showSection('menu'); }
+
+    document.getElementById('ansInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') checkAnswer(); });
+</script>
+
+</body>
+</html>
